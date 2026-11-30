@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import sqlite3
 from collections.abc import Callable
@@ -16,6 +17,8 @@ from ...db import Database
 from . import rules
 
 SETTINGS_KEY = "timeclock.settings"
+SHORTCUT_KEY = "timeclock.shortcut_link"
+SHORTCUT_LINK = re.compile(r"https://www\.icloud\.com/shortcuts/[A-Za-z0-9]{8,64}")
 MAX_ENTRY = timedelta(hours=24)
 KIOSK_SLOT_SECONDS = 30
 SLIDES_SWITCH_HOURS = (3, 15)
@@ -124,6 +127,22 @@ class TimeClock:
     def save_settings(self, settings: rules.Settings, *, actor_id: int | None) -> None:
         self.db.set_kv(SETTINGS_KEY, json.dumps(settings.to_dict()))
         self.db.audit("timeclock_settings_changed", actor_id=actor_id, details=settings.to_dict())
+
+    def shortcut_link(self) -> str:
+        """The iCloud link of the shared Time Clock Shortcut, or ""."""
+        return self.db.get_kv(SHORTCUT_KEY) or ""
+
+    def set_shortcut_link(self, link: str, *, actor_id: int | None) -> None:
+        """Saves or clears the shared Shortcut's iCloud link. Raises ValueError for anything else."""
+        link = link.strip().split("#")[0].split("?")[0]
+        if link and not SHORTCUT_LINK.fullmatch(link):
+            raise ValueError("Paste the link from Share, then Copy iCloud Link. It starts with "
+                             "https://www.icloud.com/shortcuts/")
+        if link:
+            self.db.set_kv(SHORTCUT_KEY, link)
+        else:
+            self.db.delete_kv(SHORTCUT_KEY)
+        self.db.audit("timeclock_shortcut_link", actor_id=actor_id, details={"link": link})
 
     def now(self) -> datetime:
         return self.clock()

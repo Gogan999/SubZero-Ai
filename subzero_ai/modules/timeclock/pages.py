@@ -297,7 +297,9 @@ def admin_view(request: Request, viewer: Viewer, pairing: dict | None = None) ->
     batches = s.db.all("SELECT import_batch, COUNT(*) AS n, MIN(created_at) AS at FROM tc_entries WHERE "
                        "import_batch IS NOT NULL AND deleted = 0 GROUP BY import_batch ORDER BY at DESC")
     return render(request, "timeclock/admin.html", viewer, settings=settings, days=rules.DAYS, flagged=flagged,
-                  kiosks=kiosks, batches=batches, pairing=pairing,
+                  kiosks=kiosks, batches=batches, pairing=pairing, shortcut_link=clock.shortcut_link(),
+                  shortcut_error=request.session.pop("tc_shortcut_error", None),
+                  api_url=s.settings.url("/timeclock/api/event"),
                   errors=request.session.pop("tc_errors", None), flash=request.session.pop("flash", None),
                   people=s.db.all("SELECT id, name FROM users WHERE active = 1 ORDER BY name COLLATE NOCASE"),
                   week_start=today - timedelta(days=today.weekday()), today=today,
@@ -315,6 +317,18 @@ async def admin_settings(request: Request, viewer: Viewer) -> Response:
         clock_for(services(request)).save_settings(settings, actor_id=viewer.id)
         flash(request, "Saved the time clock settings.")
     return RedirectResponse("/timeclock/admin#settings", status_code=303)
+
+
+@page(require=EDIT_OTHERS)
+async def shortcut_link(request: Request, viewer: Viewer) -> Response:
+    form = await request.form()
+    try:
+        clock_for(services(request)).set_shortcut_link(str(form.get("link", "")), actor_id=viewer.id)
+    except ValueError as exc:
+        request.session["tc_shortcut_error"] = str(exc)
+        return RedirectResponse("/timeclock/admin#shortcut", status_code=303)
+    flash(request, "Saved the Shortcut link." if form.get("link") else "Removed the Shortcut link.")
+    return RedirectResponse("/timeclock/admin#shortcut", status_code=303)
 
 
 @page(require=EDIT_OTHERS)
@@ -537,7 +551,8 @@ def phone_view(request: Request, viewer: Viewer, new_key: str | None = None) -> 
              "used": rules.when_text(clock.local(k["last_used_at"]), today) if k["last_used_at"] else "Not yet"}
             for k in clock.tokens(viewer.id)]
     return render(request, "timeclock/phone.html", viewer, keys=keys, new_key=new_key,
-                  api_url=s.settings.url("/timeclock/api/event"), tools=tool_links(viewer),
+                  api_url=s.settings.url("/timeclock/api/event"), shortcut_link=clock.shortcut_link(),
+                  tools=tool_links(viewer),
                   flash=request.session.pop("flash", None), headers=NO_STORE if new_key else None)
 
 
@@ -573,7 +588,7 @@ async def api_event(request: Request) -> Response:
         body = await request.json() if "json" in request.headers.get("content-type", "") else dict(await request.form())
     except ValueError:
         body = {}
-    event = str(body.get("event", "toggle")).lower()
+    event = str(body.get("event") or "").strip().lower() or "toggle"
     any_time = viewer.can(EDIT_OTHERS)
     if event == "leave":
         outcome = clock.left(viewer.id)
@@ -584,7 +599,8 @@ async def api_event(request: Request) -> Response:
     elif event in ("toggle", "nfc"):
         outcome = clock.toggle(viewer.id, "nfc" if event == "nfc" else "shortcut", any_time=any_time)
     else:
-        return JSONResponse({"ok": False, "message": "Unknown event."}, status_code=400)
+        return JSONResponse({"ok": False, "message": "The Shortcut sent something the Hub doesn't know. Send nothing "
+                                                    "to clock in or out, or leave or nfc."}, status_code=400)
     if outcome.action:
         s.tasks.spawn(s.slack_router.publish_home(viewer.slack_user_id), name="slack-home")
     return JSONResponse({"ok": outcome.ok, "message": outcome.message, "action": outcome.action})
@@ -686,6 +702,7 @@ routes = [
     Route("/timeclock/team", team),
     Route("/timeclock/admin", admin),
     Route("/timeclock/admin/settings", admin_settings, methods=["POST"]),
+    Route("/timeclock/admin/shortcut", shortcut_link, methods=["POST"]),
     Route("/timeclock/admin/kiosks", kiosk_add, methods=["POST"]),
     Route("/timeclock/admin/kiosks/{kid:int}/pair", kiosk_repair, methods=["POST"]),
     Route("/timeclock/admin/kiosks/{kid:int}/remove", kiosk_remove, methods=["POST"]),

@@ -240,9 +240,12 @@ Default permissions:
 
 ### Shortcuts
 
-- **Setup:** on the Time Clock's setup page, a person taps **Make my key**, then **Add the Shortcut**. That's
-  a shared iCloud link; when they add it, it asks once for the key. A step-by-step page with screenshots
-  shows how to make:
+- **Setup:** on the Phone setup page, a person taps **Make a key** (with a Copy button), then **Add the Time
+  Clock Shortcut**. That's a shared iCloud link a coach saves on the Time Clock's Admin page, which also lists
+  the steps to build and share it once; its import question asks each person for their key. Apple accepts a
+  downloaded `.shortcut` file only if it's signed on a Mac, so the Hub doesn't serve one. Without a saved link,
+  the page shows the same steps for building it by hand. The shortcut sends its input as the event; a tap
+  sends nothing, which means clock in or out. The page also shows how to make:
   - the **Leave** automation: location = school, Run Immediately
   - the **NFC** automation (iPhone): scan the sticker, Run Immediately
 

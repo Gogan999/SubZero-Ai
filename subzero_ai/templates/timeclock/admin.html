@@ -83,6 +83,23 @@
     </form>
   </section>
 
+  <section class="panel" id="shortcut" aria-labelledby="shortcut-title">
+    <h2 id="shortcut-title">iPhone Shortcut</h2>
+    <p class="field-hint">Make the Time Clock shortcut once and share it, and the Phone setup page gives everyone an <strong>Add the Shortcut</strong> button. When someone adds it, their iPhone asks for their key. Without a link, the page shows how to build it by hand.</p>
+    {% if shortcut_error %}<p class="form-error" role="alert">{{ shortcut_error }}</p>{% endif %}
+    <form class="inline-role" method="post" action="/timeclock/admin/shortcut">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="visually-hidden" for="shortcut-link">iCloud link</label>
+      <input id="shortcut-link" name="link" value="{{ shortcut_link }}" placeholder="https://www.icloud.com/shortcuts/…" inputmode="url">
+      <button class="button small" type="submit">Save</button>
+    </form>
+    <details class="entry-history">
+      <summary>How to make the shared shortcut (about 5 minutes, on an iPhone, iPad or Mac)</summary>
+      {% with coach = true %}{% include "timeclock/_shortcut_steps.html" %}{% endwith %}
+      <p class="fine">If the shortcut changes later, share it again and paste the new link. Shortcuts people already added keep working.</p>
+    </details>
+  </section>
+
   <section class="panel" id="settings" aria-labelledby="settings-title">
     <h2 id="settings-title">Settings</h2>
     {% if errors %}<ul class="form-error" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}

@@ -621,6 +621,52 @@ class ShortcutTest(ClockedHarness):
         self.assertNotIn(key, self.ava.get("/timeclock/phone").text)
 
 
+class SharedShortcutTest(ClockedHarness):
+    LINK = "https://www.icloud.com/shortcuts/0123456789abcdef0123456789abcdef"
+
+    def test_the_admin_saves_checks_and_clears_the_link(self):
+        page = self.browse(self.kim, "GET", "/timeclock/admin").text
+        self.assertIn("How to make the shared shortcut", page)
+        self.assertIn("choose <strong>Setup</strong>", page)
+        self.browse(self.kim, "POST", "/timeclock/admin/shortcut", data={"link": self.LINK + "?ref=x"})
+        self.assertEqual(self.clock.shortcut_link(), self.LINK)
+        page = self.browse(self.kim, "POST", "/timeclock/admin/shortcut", data={"link": "https://evil.example/x"}).text
+        self.assertIn("Copy iCloud Link", page)
+        self.assertEqual(self.clock.shortcut_link(), self.LINK)
+        self.assertEqual(self.ava.post("/timeclock/admin/shortcut", data={"link": ""}).status_code, 403)
+        self.assertEqual(self.clock.shortcut_link(), self.LINK)
+        self.browse(self.kim, "POST", "/timeclock/admin/shortcut", data={"link": ""})
+        self.assertEqual(self.clock.shortcut_link(), "")
+        actions = [r["action"] for r in self.h.services.db.all("SELECT action FROM audit_log WHERE action LIKE "
+                                                               "'timeclock_shortcut%'")]
+        self.assertEqual(actions, ["timeclock_shortcut_link", "timeclock_shortcut_link"])
+
+    def test_the_phone_page_offers_the_shared_shortcut(self):
+        page = self.ava.get("/timeclock/phone").text
+        self.assertNotIn("Add the Time Clock Shortcut", page)
+        self.assertIn("Paste your key from step 1", page)
+        self.clock.set_shortcut_link(self.LINK, actor_id=None)
+        page = self.ava.get("/timeclock/phone").text
+        self.assertIn(f'href="{self.LINK}"', page)
+        self.assertIn("When it asks for your key", page)
+        self.assertIn("<summary>Build it yourself instead</summary>", page)
+        made = self.browse(self.ava, "POST", "/timeclock/phone/keys", data={"label": "iPhone"}).text
+        self.assertIn('data-copy-value="#new-key-value"', made)
+        self.assertIn("When your iPhone asks for the key, paste it.", made)
+
+    def test_a_tap_with_no_event_clocks_in_or_out(self):
+        page = self.browse(self.ava, "POST", "/timeclock/phone/keys", data={"label": "iPhone"}).text
+        key = page.split('id="new-key-value" value="')[1].split('"')[0]
+        headers = {"Authorization": f"Bearer {key}"}
+        post = self.h.client.post
+        self.assertEqual(post("/timeclock/api/event", json={"event": ""}, headers=headers).json()["action"], "in")
+        self.assertEqual(post("/timeclock/api/event", json={}, headers=headers).json()["action"], "out")
+        self.assertEqual(post("/timeclock/api/event", json={"event": " In\n"}, headers=headers).json()["action"], "in")
+        odd = post("/timeclock/api/event", json={"event": "dance"}, headers=headers)
+        self.assertEqual(odd.status_code, 400)
+        self.assertIn("leave or nfc", odd.json()["message"])
+
+
 class KioskTest(ClockedHarness):
     def pair(self):
         page = self.browse(self.kim, "POST", "/timeclock/admin/kiosks", data={"name": "Shop door"}).text

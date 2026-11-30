@@ -1,0 +1,14 @@
+<ol class="steps">
+  <li>Open the <strong>Shortcuts</strong> app, tap <strong>+</strong>, and name the shortcut <strong>Time Clock</strong>.</li>
+  <li>Add a <strong>Text</strong> action. {% if coach %}Type <span class="mono">key</span> in it for now.{% else %}Paste your key from step 1 into it.{% endif %}</li>
+  <li>Add <strong>Get Contents of URL</strong> and set the URL to <span class="mono copyable">{{ api_url }}</span></li>
+  <li>Tap the arrow on that action and set <strong>Method</strong> to <strong>POST</strong>.</li>
+  <li>Under <strong>Headers</strong>, add <span class="mono">Authorization</span>. For its value, type <span class="mono">Bearer</span> and a space, then tap <strong>Select Variable</strong> and pick the <strong>Text</strong>.</li>
+  <li>Under <strong>Request Body</strong>, choose <strong>JSON</strong>, add a text field named <span class="mono">event</span>, and set its value to the <strong>Shortcut Input</strong> variable.</li>
+  <li>Add <strong>Get Dictionary Value</strong> and set it to get the value for <span class="mono">message</span> in <strong>Contents of URL</strong>.</li>
+  <li>Add <strong>Show Notification</strong> and set it to show the <strong>Dictionary Value</strong>.</li>
+  {% if coach %}
+  <li>Open the shortcut's details (<strong>ⓘ</strong>), choose <strong>Setup</strong>, and add a question for the <strong>Text</strong> action: <em>Paste your Time Clock key from the Hub's Phone setup page.</em> This asks each person for their own key when they add the shortcut, and keeps yours out of the copy.</li>
+  <li>Tap <strong>Share</strong>, then <strong>Copy iCloud Link</strong>, and paste the link here.</li>
+  {% endif %}
+</ol>
