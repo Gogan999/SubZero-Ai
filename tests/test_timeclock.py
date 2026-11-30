@@ -427,11 +427,41 @@ class PagesTest(ClockedHarness):
         entry = self.h.services.db.one("SELECT * FROM tc_entries")
         self.assertEqual(entry["clock_in"], iso(at(2026, 11, 30, 15, 30)))
         page = self.browse(self.ava, "POST", f"/timeclock/entries/{entry['id']}",
-                           data={"start": "2026-11-30T15:30", "end": "2026-11-30T15:00"}).text
+                           data={"date": "2026-11-30", "start": "15:30", "end": "15:00"}).text
         self.assertIn("after the start", page)
-        self.assertIn('value="2026-11-30T15:00"', page)
+        self.assertIn('id="end" name="end" type="time" required value="15:00"', page)
         self.ava.post(f"/timeclock/entries/{entry['id']}/delete")
         self.assertIsNone(self.clock.entry(entry["id"]))
+
+    def test_the_form_is_a_date_and_two_times(self):
+        entry = self.clock.add_entry(self.uid(self.ava), at(2026, 11, 30, 15, 30), at(2026, 11, 30, 18, 0), "",
+                                     editor_id=None)
+        part = self.ava.get(f"/timeclock/entries/{entry}?partial=1").text
+        self.assertIn('name="date" type="date" required value="2026-11-30"', part)
+        self.assertIn('name="start" type="time" required value="15:30"', part)
+        self.assertIn('name="end" type="time" required value="18:00"', part)
+        self.assertNotIn('name="next_day" value="1" checked', part)
+        self.assertIn('value="2026-12-01"', self.ava.get("/timeclock/entries/new?partial=1").text, "today by default")
+        fetch = {"X-Requested-With": "fetch"}
+        saved = self.ava.post(f"/timeclock/entries/{entry}", headers=fetch,
+                              data={"date": "2026-11-29", "start": "13:15", "end": "16:45", "note": "Saturday"})
+        self.assertEqual(saved.json(), {"ok": True})
+        row = self.clock.entry(entry)
+        self.assertEqual((row["clock_in"], row["clock_out"]),
+                         (iso(at(2026, 11, 29, 13, 15)), iso(at(2026, 11, 29, 16, 45))))
+        late = self.ava.post(f"/timeclock/entries/{entry}", headers=fetch,
+                             data={"date": "2026-11-28", "start": "21:30", "end": "00:30", "next_day": "1"})
+        self.assertEqual(late.json(), {"ok": True})
+        self.assertEqual(self.clock.entry(entry)["clock_out"], iso(at(2026, 11, 29, 0, 30)))
+        self.assertIn('name="next_day" value="1" checked', self.ava.get(f"/timeclock/entries/{entry}?partial=1").text)
+        backwards = self.ava.post(f"/timeclock/entries/{entry}", headers=fetch,
+                                  data={"date": "2026-11-28", "start": "21:30", "end": "00:30"})
+        self.assertIn("after the start", backwards.json()["error"])
+        for bad in ({"date": "", "start": "15:00", "end": "16:00"}, {"date": "2026-11-28", "start": "", "end": "16:00"},
+                    {"date": "0001-01-01", "start": "15:00", "end": "16:00"}):
+            with self.subTest(bad=bad):
+                resp = self.ava.post(f"/timeclock/entries/{entry}", headers=fetch, data=bad)
+                self.assertEqual(resp.json()["error"], "Pick a date and the times you clocked in and out.")
 
     def test_who_may_see_and_edit_whom(self):
         entry = self.clock.add_entry(self.uid(self.ava), TUESDAY_NOON - timedelta(days=1),
@@ -451,6 +481,17 @@ class PagesTest(ClockedHarness):
         page = self.kim.get("/timeclock/team").text
         self.assertIn("Ava (student)", page)
         self.assertIn("since 4:00 pm", page)
+
+    def test_team_page_shows_the_last_7_days(self):
+        self.clock.add_entry(self.uid(self.ben), at(2026, 11, 25, 15, 30), at(2026, 11, 25, 17, 30), "", editor_id=None)
+        self.clock.add_entry(self.uid(self.lee), at(2026, 11, 24, 15, 30), at(2026, 11, 24, 17, 30), "", editor_id=None)
+        page = self.kim.get("/timeclock/team").text
+        self.assertIn('name="start" value="2026-11-25"', page)
+        self.assertIn('name="end" value="2026-12-01"', page)
+        self.assertIn("Ben (student)", page)
+        self.assertNotIn("Lee (lead)", page.split("<table")[1])
+        bad = self.kim.get("/timeclock/team?start=0001-01-01").text
+        self.assertIn('name="start" value="2026-11-25"', bad)
 
     def test_export(self):
         name = self.ava.user["name"]

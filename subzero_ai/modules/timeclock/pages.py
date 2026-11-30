@@ -62,25 +62,49 @@ def entry_view(clock: TimeClock, row, edited: set[int]) -> dict[str, Any]:
             "flag": row["flag"], "edited": row["id"] in edited, "note": row["note"] or ""}
 
 
-def local_input(clock: TimeClock, text: str | None) -> str:
-    """A stored time as a datetime-local value."""
-    return clock.local(text).strftime("%Y-%m-%dT%H:%M") if text else ""
+def entry_values(clock: TimeClock, row) -> dict[str, Any]:
+    """The entry form's fields for an entry (or a new one today): a date, two times, and whether it ends the next
+    day."""
+    if row is None:
+        return {"date": clock.local(clock.now()).date().isoformat(), "start": "", "end": "", "next_day": False,
+                "note": ""}
+    start = clock.local(row["clock_in"])
+    end = clock.local(row["clock_out"]) if row["clock_out"] else None
+    return {"date": start.date().isoformat(), "start": f"{start:%H:%M}", "end": f"{end:%H:%M}" if end else "",
+            "next_day": bool(end and end.date() > start.date()), "note": row["note"] or ""}
 
 
-def from_input(clock: TimeClock, raw: str) -> datetime | None:
+def form_values(form) -> dict[str, Any]:
+    """The entry form's fields as sent. Two date-times (start and end, without a date) become a date and two
+    times."""
+    values = {"date": str(form.get("date", "")).strip(), "start": str(form.get("start", "")).strip(),
+              "end": str(form.get("end", "")).strip(), "next_day": form.get("next_day") == "1",
+              "note": str(form.get("note", ""))}
+    if not values["date"] and "T" in values["start"]:
+        day, values["start"] = values["start"].split("T", 1)
+        end_day, _, values["end"] = values["end"].partition("T") if "T" in values["end"] else ("", "", "")
+        values["date"], values["next_day"] = day, bool(end_day and end_day > day)
+    return values
+
+
+def entry_times(clock: TimeClock, values: dict[str, Any]) -> tuple[datetime | None, datetime | None]:
+    """The clock-in and clock-out from the form's date and times. None for one that's missing or can't be read."""
     try:
-        naive = datetime.fromisoformat(raw.strip())
+        day = date.fromisoformat(values["date"])
     except ValueError:
-        return None
-    if not rules.sensible(naive.date()):
-        return None
-    return clock.from_local(naive.date(), naive.time())
+        return None, None
+    start_at, end_at = rules.parse_time(values["start"][:5]), rules.parse_time(values["end"][:5])
+    if not rules.sensible(day) or start_at is None:
+        return None, None
+    end = clock.from_local(day + timedelta(days=1 if values["next_day"] else 0), end_at) if end_at else None
+    return clock.from_local(day, start_at), end
 
 
-def day_range(request: Request, clock: TimeClock, default_days: int = 7) -> tuple[date, date]:
-    """The ?start= and ?end= dates (inclusive), defaulting to this week so far."""
+def day_range(request: Request, clock: TimeClock, days: int | None = None) -> tuple[date, date]:
+    """The ?start= and ?end= dates (inclusive), defaulting to the last `days` days, or to this week so far."""
     today = clock.local(clock.now()).date()
-    start, end = today - timedelta(days=today.weekday() if default_days == 7 else default_days), today
+    default = (today - timedelta(days=days - 1) if days else today - timedelta(days=today.weekday()), today)
+    start, end = default
     try:
         if request.query_params.get("start"):
             start = date.fromisoformat(request.query_params["start"])
@@ -89,7 +113,7 @@ def day_range(request: Request, clock: TimeClock, default_days: int = 7) -> tupl
     except ValueError:
         pass
     if not (rules.sensible(start) and rules.sensible(end)):
-        start, end = today - timedelta(days=today.weekday()), today
+        start, end = default
     return (start, end) if start <= end else (end, start)
 
 
@@ -164,10 +188,7 @@ async def entry_form(request: Request, viewer: Viewer) -> Response:
         person, history = s.store.user(row["user_id"]), clock.history(entry_id)
     dialog = request.query_params.get("partial") == "1"
     error = None if dialog else request.session.pop("tc_error", None)
-    values = (None if dialog else request.session.pop("tc_values", None)) or {
-        "start": local_input(clock, row["clock_in"]) if row else "",
-        "end": local_input(clock, row["clock_out"]) if row else "",
-        "note": (row["note"] or "") if row else ""}
+    values = (None if dialog else request.session.pop("tc_values", None)) or entry_values(clock, row)
     action = f"/timeclock/entries/{row['id']}" if row else f"/timeclock/entries/new?user={person['id']}"
     return render(request, "timeclock/_entry_form.html" if dialog else "timeclock/entry.html", viewer,
                   person=person, row=row, values=values, error=error, dialog=dialog, action=action,
@@ -190,9 +211,9 @@ async def entry_save(request: Request, viewer: Viewer) -> Response:
     s = services(request)
     clock = clock_for(s)
     form = await request.form()
-    values = {k: str(form.get(k, "")) for k in ("start", "end", "note")}
+    values = form_values(form)
     entry_id = request.path_params.get("eid")
-    start, end = from_input(clock, values["start"]), from_input(clock, values["end"]) if values["end"] else None
+    start, end = entry_times(clock, values)
     if entry_id is None:
         person, editable = target(request, viewer)
         if person is None or not editable:
@@ -205,7 +226,7 @@ async def entry_save(request: Request, viewer: Viewer) -> Response:
         user_id, here = row["user_id"], f"/timeclock/entries/{entry_id}"
     try:
         if start is None or (values["end"] and end is None):
-            raise EntryError("Pick a date and time for both ends.")
+            raise EntryError("Pick a date and the times you clocked in and out.")
         if entry_id is None:
             if end is None:
                 raise EntryError("Give the entry an end time.")
@@ -241,7 +262,7 @@ async def entry_delete(request: Request, viewer: Viewer) -> Response:
 async def team(request: Request, viewer: Viewer) -> Response:
     s = services(request)
     clock = clock_for(s)
-    start, end = day_range(request, clock)
+    start, end = day_range(request, clock, days=7)
     totals = clock.totals(*span(clock, start, end))
     people = s.db.all("SELECT id, name FROM users WHERE active = 1 ORDER BY name COLLATE NOCASE")
     today = clock.local(clock.now()).date()
