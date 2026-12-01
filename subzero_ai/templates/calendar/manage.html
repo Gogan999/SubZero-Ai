@@ -47,7 +47,7 @@
       <div class="field check">
         <input type="checkbox" id="cal-opens" name="opens_clock" value="1" aria-describedby="cal-opens-hint">
         <label for="cal-opens">Its events open the time clock</label>
-        <p class="field-hint" id="cal-opens-hint">Clock-in opens shortly before each event starts, even outside the practice window.</p>
+        <p class="field-hint" id="cal-opens-hint">Clock-in opens shortly before each event starts, even outside the {% if viewer.can('timeclock.edit_others') %}<a href="/timeclock/admin#settings">practice window</a>{% else %}practice window{% endif %}.</p>
       </div>
     </div>
     <div class="form-actions"><button class="button primary" type="submit">Add calendar</button></div>

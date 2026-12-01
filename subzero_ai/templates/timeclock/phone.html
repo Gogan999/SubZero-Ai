@@ -45,7 +45,7 @@
     </details>
     {% else %}
     {% include "timeclock/_shortcut_steps.html" %}
-    <p class="field-hint">Tap the shortcut to try it: it clocks you in or out and shows what happened. A coach can put a ready-made shortcut on this page from the Time Clock's Admin page.</p>
+    <p class="field-hint">Tap the shortcut to try it: it clocks you in or out and shows what happened. {% if viewer.can('timeclock.edit_others') %}Put a ready-made shortcut on this page from the <a href="/timeclock/admin#shortcut">Time Clock's Admin page</a>.{% else %}A coach can put a ready-made shortcut on this page from the Time Clock's Admin page.{% endif %}</p>
     {% endif %}
   </section>
 

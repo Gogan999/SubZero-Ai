@@ -47,7 +47,7 @@
     </div>
     <div class="form-actions"><button class="button" type="submit">Save matches</button></div>
   </form>
-  <p class="field-hint">Hours are the totals in the file, to compare with the other app's report. Entries over 12 hours are imported and listed under "Check these" on the Admin page. People not signed in yet get an account that their Slack sign-in uses later.</p>
+  <p class="field-hint">Hours are the totals in the file, to compare with the other app's report. Entries over 12 hours are imported and listed under "Check these" on the <a href="/timeclock/admin">Admin page</a>. People not signed in yet get an account that their Slack sign-in uses later.</p>
 
   {% set problems = preview.rows|selectattr('problem')|list %}
   {% if problems %}
