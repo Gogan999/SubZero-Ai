@@ -597,7 +597,7 @@ async def api_event(request: Request) -> Response:
     elif event == "out":
         outcome = clock.clock_out(viewer.id, "shortcut")
     elif event in ("toggle", "nfc"):
-        outcome = clock.toggle(viewer.id, "nfc" if event == "nfc" else "shortcut", any_time=any_time)
+        outcome = clock.toggle(viewer.id, "nfc" if event == "nfc" else "shortcut", any_time=any_time, here=True)
     else:
         return JSONResponse({"ok": False, "message": "The Shortcut sent something the Hub doesn't know. Send nothing "
                                                     "to clock in or out, or leave or nfc."}, status_code=400)
@@ -685,7 +685,7 @@ async def scan(request: Request) -> Response:
     request.session.pop("carry_tc_scan", None)
     if not viewer.can(USE):
         return error_page(request, viewer, 403, "Not allowed", "Your account can't use the time clock.")
-    outcome = clock.toggle(viewer.id, "kiosk", any_time=viewer.can(EDIT_OTHERS))
+    outcome = clock.toggle(viewer.id, "kiosk", any_time=viewer.can(EDIT_OTHERS), here=True)
     if outcome.action:
         s.tasks.spawn(s.slack_router.publish_home(viewer.slack_user_id), name="slack-home")
     return render(request, "timeclock/scan.html", viewer, outcome=outcome, tools=tool_links(viewer))

@@ -182,6 +182,27 @@ class ClockingTest(ClockedHarness):
         self.assertEqual(self.clock.close_departed(), [])
         self.assertIsNotNone(self.open_entry(self.ava))
 
+    def test_a_kiosk_scan_or_nfc_tap_after_leaving_keeps_you_in(self):
+        page = self.browse(self.kim, "POST", "/timeclock/admin/kiosks", data={"name": "Door"}).text
+        self.assertIn("pairing", page)
+        kiosk = self.clock.kiosks()[0]
+        self.clock.clock_in(self.uid(self.ava), "web")
+        self.clock.left(self.uid(self.ava))
+        self.now += timedelta(minutes=3)
+        page = self.ava.get(f"/timeclock/k/{kiosk['id']}/{self.clock.kiosk_code(kiosk)}").text
+        self.assertIn("<h1>You&#39;re still clocked in</h1>", page)
+        self.assertIn("Welcome back. Leaving the building earlier won&#39;t clock you out.", page)
+        self.now += timedelta(minutes=30)
+        self.assertEqual(self.clock.close_departed(), [])
+        self.assertIsNotNone(self.open_entry(self.ava))
+        self.clock.left(self.uid(self.ava))
+        self.assertEqual(self.clock.toggle(self.uid(self.ava), "nfc", here=True).action, "stay")
+        self.assertEqual(self.clock.toggle(self.uid(self.ava), "nfc", here=True).action, "out",
+                         "with no leave pending, it clocks out")
+        self.clock.clock_in(self.uid(self.ava), "web")
+        self.clock.left(self.uid(self.ava))
+        self.assertEqual(self.clock.toggle(self.uid(self.ava), "web").action, "out", "a Clock out button clocks out")
+
     def test_nightly_clock_out_closes_at_the_last_sign_and_flags_it(self):
         entry = self.clock.clock_in(self.uid(self.ava), "web").entry_id
         self.now += timedelta(hours=1)

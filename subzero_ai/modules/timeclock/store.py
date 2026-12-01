@@ -104,7 +104,7 @@ class Outcome:
     ok: bool
     message: str
     entry_id: int | None = None
-    action: str = ""  # "in", "out", or "" when nothing changed
+    action: str = ""  # "in", "out", "stay" (a leave cancelled), or "" when nothing changed
 
 
 class EntryError(ValueError):
@@ -263,9 +263,16 @@ class TimeClock:
         message = f"Clocked out at {rules.clock_text(self.local(out))}. That's {total}."
         return Outcome(True, message, current["id"], "out")
 
-    def toggle(self, user_id: int, source: str, *, any_time: bool = False) -> Outcome:
-        if self.open_entry(user_id) is None:
+    def toggle(self, user_id: int, source: str, *, any_time: bool = False, here: bool = False) -> Outcome:
+        """Clocks in, or out. With here=True (a kiosk scan or NFC tap) during a Leave event's grace period, it cancels
+        the leave and stays clocked in."""
+        current = self.open_entry(user_id)
+        if current is None:
             return self.clock_in(user_id, source, any_time=any_time)
+        if here and current["leave_at"]:
+            self.clock_in(user_id, source)
+            return Outcome(True, "Welcome back. Leaving the building earlier won't clock you out.", current["id"],
+                           "stay")
         return self.clock_out(user_id, source)
 
     def left(self, user_id: int) -> Outcome:
