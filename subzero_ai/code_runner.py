@@ -8,7 +8,7 @@ is pushed to GitHub: when the work is done, a mentor downloads the changes as a 
 
 Claude can't change build files, and the approval card for a command lists the files Claude changed.
 
-Code is for mentors, and for students once a mentor approves each request (M6, see docs/CODE_SANDBOX_PLAN.md).
+Code is for mentors, and for students once a mentor approves each request (see docs/REFERENCE.md).
 Each session's copy lives in DATA_DIR/code/<session id>: "base" is the repository as downloaded and "work" is
 Claude's copy, and the changes are the difference between the two.
 

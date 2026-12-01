@@ -1,6 +1,6 @@
 #Requires -RunAsAdministrator
 # Sets up, checks, or removes the host side of the Code sandbox network. Run it once, as an administrator, on the
-# mini PC (see docs/SETTINGS.md, "Code sandboxes"). Nothing runs it automatically.
+# mini PC (see docs/REFERENCE.md, "Code sandboxes"). Nothing runs it automatically.
 #   powershell -ExecutionPolicy Bypass -File scripts\sandbox-network.ps1 -Action Check
 #   powershell -ExecutionPolicy Bypass -File scripts\sandbox-network.ps1 -Action Install
 #   powershell -ExecutionPolicy Bypass -File scripts\sandbox-network.ps1 -Action Remove

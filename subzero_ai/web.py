@@ -110,7 +110,7 @@ HERE = Path(__file__).parent
 RECENTS = 25
 
 # claude.ai features with a place in the sidebar but not built yet (none right now). Each gets a "Coming soon"
-# page. docs/FEATURES_TODO.md tracks them.
+# page. docs/REFERENCE.md lists the tools.
 COMING_SOON: dict[str, dict] = {}
 
 

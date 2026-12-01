@@ -4,7 +4,7 @@ A Code session's commands run inside its own sandbox instead of on the mini PC. 
 stays on the host (reads, approvals and the patch download all use it), and every approved edit is written to both
 copies. A sandbox is a Hyper-V virtual machine made from one shared base disk as a differencing disk, so the base is
 only ever read. It is attached only to the internal switch named in Settings (default szsandbox-internal), whose host
-vNIC is 10.77.0.1/24 and is firewalled on the host (docs/CODE_SANDBOX_PLAN.md). Each VM also gets its own network
+vNIC is 10.77.0.1/24 and is firewalled on the host (docs/REFERENCE.md). Each VM also gets its own network
 ACLs, DHCP and router guards, a static MAC and a private VLAN (new_vm_script and isolation_script). A sandbox is
 deleted when its session finishes, after its time limit, and when no record of it is left in the database.
 
@@ -17,7 +17,7 @@ FakeSandbox does the same job with folders and subprocesses on this computer, fo
 HyperVSandbox builds its PowerShell, SSH and key commands with pure functions and takes its runners as parameters.
 
 Guest image details that are not known yet are marked TODO (python3 and the base disk's path). The base image must
-have NoCloud enabled (the image script does this once). See docs/CODE_SANDBOX_PLAN.md, milestones M3, M3b and M4."""
+have NoCloud enabled (the image script does this once). See docs/REFERENCE.md, Code sandboxes."""
 
 from __future__ import annotations
 
@@ -494,7 +494,7 @@ def new_vhd_script(child: Path, base: str | Path, disk_gb: int) -> str:
         "$_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-83-0' }",
         "if (-not $vmRead) { throw 'Virtual machines cannot read the sandbox base disk, so sandboxes cannot start. "
         "An administrator needs to give the group NT VIRTUAL MACHINE\\Virtual Machines (S-1-5-83-0) Read access to the "
-        "base disk file; docs/CODE_SANDBOX_PLAN.md has the command.' }",
+        "base disk file; docs/REFERENCE.md has the command.' }",
         f"if ($parent.Size -gt {int(disk_gb)}GB) {{ throw 'The base disk is bigger than the sandbox disk limit.' }}",
         f"New-VHD -Path {ps_quote(str(child))} -ParentPath {ps_quote(str(base))} -Differencing | Out-Null",
     ])
@@ -528,7 +528,7 @@ def isolation_script(name: str, slot: int) -> str:
     both directions. All IPv6 is denied too (weight 150, below the host allow). Last, the adapter goes into the private
     VLAN pair (100 primary, 200 secondary, isolated mode). The host's adapter is promiscuous on the same pair
     (sandbox-network.ps1 Install). The VLAN mode is read back before the VM starts and again after it starts
-    (check_vm_vlan, in HyperVSandbox._make). See docs/CODE_SANDBOX_PLAN.md (M3b)."""
+    (check_vm_vlan, in HyperVSandbox._make). See docs/REFERENCE.md, Code sandboxes."""
     vm = ps_quote(check_name(name))
     host = ps_quote(f"{HOST_ADDRESS}/32")
     subnet = ps_quote(GUEST_SUBNET)
@@ -970,7 +970,7 @@ function Get-RemoteAddresses($Rule) {
 def host_network_check_script(switch: str, proxy_port: int) -> str:
     """A read-only PowerShell check of the host's side of the sandbox network. It prints a JSON list of problem codes
     (an empty list when everything is in place), which parse_host_network_check turns into plain words. UNVERIFIED on a
-    real host (docs/CODE_SANDBOX_PLAN.md, M3b). The same checks, with messages, are in
+    real host (docs/REFERENCE.md, Code sandboxes). The same checks, with messages, are in
     packaging/windows/scripts/sandbox-network.ps1. It reads only the szsandbox-* firewall rules, and each one's filters
     once."""
     sw = ps_quote(switch)

@@ -1,4 +1,4 @@
-"""The egress proxy: the only way a Code sandbox reaches the internet (docs/CODE_SANDBOX_PLAN.md, "Network design").
+"""The egress proxy: the only way a Code sandbox reaches the internet (docs/REFERENCE.md, Code sandboxes).
 
 A sandbox's guest can reach only one TCP port on the host, and it is this proxy's port (the firewall rules are in
 sandbox.py). The proxy is an HTTP CONNECT-only forward proxy: it opens a tunnel to a name on the allow-list, on port

@@ -635,7 +635,7 @@ class SettingsValidationTest(unittest.TestCase):
         self.assertIn("sandbox_proxy_max_per_sandbox", errors)
 
     def test_the_new_settings_are_documented(self):
-        doc = (Path(__file__).resolve().parent.parent / "docs" / "SETTINGS.md").read_text(encoding="utf-8")
+        doc = (Path(__file__).resolve().parent.parent / "docs" / "REFERENCE.md").read_text(encoding="utf-8")
         for key in ("SANDBOX_HOST_ADDRESS", "SANDBOX_ALLOWED_HOSTS", "SANDBOX_ALLOWED_PORTS",
                     "SANDBOX_PROXY_MB_LIMIT", "SANDBOX_PROXY_MAX_PER_SANDBOX"):
             self.assertIn(key, doc)

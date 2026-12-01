@@ -1,4 +1,4 @@
-"""Features that replaced the "Soon" placeholders (docs/FEATURES_TODO.md): each one keeps the approval flow and
+"""Features that replaced the "Soon" placeholders: each one keeps the approval flow and
 the rules for who can see what."""
 
 from __future__ import annotations

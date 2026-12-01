@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "packaging" / "windows" / "scripts"
 SCRIPT = SCRIPTS / "sandbox-image.ps1"
-SETTINGS = ROOT / "docs" / "SETTINGS.md"
+SETTINGS = ROOT / "docs" / "REFERENCE.md"
 
 
 def script_text() -> str:
@@ -397,7 +397,7 @@ def cloud_key_matches_id() -> bool:
 
 class SignatureDocsTest(unittest.TestCase):
     def plan(self) -> str:
-        return (ROOT / "docs" / "CODE_SANDBOX_PLAN.md").read_text(encoding="utf-8")
+        return (ROOT / "docs" / "REFERENCE.md").read_text(encoding="utf-8")
 
     def test_the_key_import_is_documented_with_the_pinned_fingerprint_and_the_re_verify_step(self):
         plan = self.plan()
@@ -410,7 +410,7 @@ class SignatureDocsTest(unittest.TestCase):
     def test_the_known_limits_list_names_the_four_limits(self):
         plan = self.plan()
         start = plan.index("## Known limits")
-        section = plan[start:plan.index("## 3. Mentor-only model")]
+        section = plan[start:plan.index("\n## ", start + 1)]
         self.assertIn("uploads", section.lower())
         self.assertIn("github.com", section)
         self.assertIn("pypi.org", section)

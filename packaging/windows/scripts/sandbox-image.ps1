@@ -1,5 +1,5 @@
 #Requires -RunAsAdministrator
-# Builds, checks, or removes the base disk that every Code sandbox is made from (see docs/SETTINGS.md,
+# Builds, checks, or removes the base disk that every Code sandbox is made from (see docs/REFERENCE.md,
 # "Sandbox base image"). Build is a one-time administrator step on the mini PC. Nothing runs it automatically.
 #   powershell -ExecutionPolicy Bypass -File scripts\sandbox-image.ps1 -Action Build -ReleaseDate 20261015
 #   powershell -ExecutionPolicy Bypass -File scripts\sandbox-image.ps1 -Action Check
@@ -102,12 +102,12 @@ function Get-SavedHash([string]$Parent) {
 }
 
 # Checks SHA256SUMS against its detached signature, using only the pinned key. The key must already be in gpg's
-# keyring: an administrator imports it once (docs/CODE_SANDBOX_PLAN.md says how). Nothing here calls a keyserver.
+# keyring: an administrator imports it once (docs/REFERENCE.md says how). Nothing here calls a keyserver.
 function Assert-SumsSignature([string]$Sums, [string]$Signature, [string]$Gpg) {
     $listing = @(& $Gpg --batch --with-colons --list-keys $CloudKeyFingerprint 2>$null)
     if (@($listing | Where-Object { $_ -like "fpr:*:${CloudKeyFingerprint}:*" }).Count -eq 0) {
         throw ("The Ubuntu cloud image key ($CloudKeyId) isn't in gpg's keyring, so the checksum list can't be " +
-            "checked. Import the key once, as docs/CODE_SANDBOX_PLAN.md describes. The download was not used.")
+            "checked. Import the key once, as docs/REFERENCE.md describes. The download was not used.")
     }
     $status = @(& $Gpg --batch --status-fd 1 --verify $Signature $Sums 2>$null)
     $good = @($status | Where-Object { $_ -match "^\[GNUPG:\] VALIDSIG .*${CloudKeyFingerprint}" })

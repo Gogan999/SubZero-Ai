@@ -487,7 +487,7 @@ class SettingsValidationTest(unittest.TestCase):
                      "code_sandbox_commands", "code_student_max_open", "code_student_daily_sessions",
                      "code_student_max_turns", "code_student_command_timeout"):
             self.assertIn(name, names)
-        doc = (Path(__file__).resolve().parent.parent / "docs" / "SETTINGS.md").read_text(encoding="utf-8")
+        doc = (Path(__file__).resolve().parent.parent / "docs" / "REFERENCE.md").read_text(encoding="utf-8")
         for key in ("CODE_STUDENT_ACCESS", "CODE_STUDENT_FREE_REIN", "CODE_MENTOR_FREE_REIN",
                     "CODE_STUDENT_MAX_OPEN", "CODE_STUDENT_DAILY_SESSIONS", "CODE_STUDENT_MAX_TURNS",
                     "CODE_STUDENT_COMMAND_TIMEOUT", "CODE_SANDBOX_COMMANDS"):
