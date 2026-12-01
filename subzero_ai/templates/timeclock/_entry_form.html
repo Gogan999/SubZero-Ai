@@ -13,23 +13,13 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="fields">
     <div class="field">
-      <label for="day">Date</label>
-      <input id="day" name="date" type="date" required value="{{ values.date }}">
+      <label for="start">Clocked in</label>
+      <input id="start" name="start" type="datetime-local" required value="{{ values.start }}">
     </div>
-    <div class="time-pair">
-      <div class="field">
-        <label for="start">Clocked in</label>
-        <input id="start" name="start" type="time" required value="{{ values.start }}">
-      </div>
-      <div class="field">
-        <label for="end">Clocked out</label>
-        <input id="end" name="end" type="time" {% if not row or row.clock_out %}required{% endif %} value="{{ values.end }}"{% if row and not row.clock_out %} aria-describedby="end-hint"{% endif %}>
-        {% if row and not row.clock_out %}<p class="field-hint" id="end-hint">Leave empty to stay clocked in.</p>{% endif %}
-      </div>
-    </div>
-    <div class="field check">
-      <input type="checkbox" id="next-day" name="next_day" value="1"{% if values.next_day %} checked{% endif %}>
-      <label for="next-day">Clocked out the next day (after midnight)</label>
+    <div class="field">
+      <label for="end">Clocked out</label>
+      <input id="end" name="end" type="datetime-local" {% if not row or row.clock_out %}required{% endif %} value="{{ values.end }}"{% if row and not row.clock_out %} aria-describedby="end-hint"{% endif %}>
+      {% if row and not row.clock_out %}<p class="field-hint" id="end-hint">Leave empty to stay clocked in.</p>{% endif %}
     </div>
     <div class="field">
       <label for="note">Note <span class="fine">(optional)</span></label>

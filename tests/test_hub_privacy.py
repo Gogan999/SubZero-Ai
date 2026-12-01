@@ -173,7 +173,7 @@ class PrivacyTest(ClockedHarness):
                 self.assertEqual(self.kim.get(path).status_code, 200)
         resp = self.browse(self.ava, "POST", "/timeclock/entries/new",
                            data={"start": "0001-01-01T10:00", "end": "0001-01-01T11:00", "note": ""})
-        self.assertIn("Pick a date and the times you clocked in and out.", resp.text)
+        self.assertIn("Pick a date and time for both ends.", resp.text)
         self.assertEqual(self.h.services.db.one("SELECT COUNT(*) AS n FROM tc_entries")["n"], 0)
 
     def test_missing_pages(self):

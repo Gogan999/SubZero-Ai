@@ -599,7 +599,6 @@ fieldset.field legend { font-weight: 650; font-size: .92rem; padding: 0; margin-
 .panel > .field-hint { margin-top: .75rem; }
 .field-error { color: var(--rejected); font-size: .88rem; font-weight: 600; margin: .5rem 0 0; }
 /* A checkbox sits beside its label; the hint and error line up under the label */
-.time-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .field.check { grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: .6rem; }
 .field.check input { margin: .2rem 0 0; width: 1.25rem; height: 1.25rem; accent-color: var(--brand); }
 .field.check label { font-weight: 550; }

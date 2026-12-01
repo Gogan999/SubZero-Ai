@@ -62,42 +62,28 @@ def entry_view(clock: TimeClock, row, edited: set[int]) -> dict[str, Any]:
             "flag": row["flag"], "edited": row["id"] in edited, "note": row["note"] or ""}
 
 
-def entry_values(clock: TimeClock, row) -> dict[str, Any]:
-    """The entry form's fields for an entry (or a new one today): a date, two times, and whether it ends the next
-    day."""
-    if row is None:
-        return {"date": clock.local(clock.now()).date().isoformat(), "start": "", "end": "", "next_day": False,
-                "note": ""}
-    start = clock.local(row["clock_in"])
-    end = clock.local(row["clock_out"]) if row["clock_out"] else None
-    return {"date": start.date().isoformat(), "start": f"{start:%H:%M}", "end": f"{end:%H:%M}" if end else "",
-            "next_day": bool(end and end.date() > start.date()), "note": row["note"] or ""}
+def local_input(clock: TimeClock, text: str | None) -> str:
+    """A stored time as a datetime-local value."""
+    return clock.local(text).strftime("%Y-%m-%dT%H:%M") if text else ""
 
 
-def form_values(form) -> dict[str, Any]:
-    """The entry form's fields as sent. Two date-times (start and end, without a date) become a date and two
-    times."""
-    values = {"date": str(form.get("date", "")).strip(), "start": str(form.get("start", "")).strip(),
-              "end": str(form.get("end", "")).strip(), "next_day": form.get("next_day") == "1",
-              "note": str(form.get("note", ""))}
-    if not values["date"] and "T" in values["start"]:
-        day, values["start"] = values["start"].split("T", 1)
-        end_day, _, values["end"] = values["end"].partition("T") if "T" in values["end"] else ("", "", "")
-        values["date"], values["next_day"] = day, bool(end_day and end_day > day)
-    return values
-
-
-def entry_times(clock: TimeClock, values: dict[str, Any]) -> tuple[datetime | None, datetime | None]:
-    """The clock-in and clock-out from the form's date and times. None for one that's missing or can't be read."""
+def from_input(clock: TimeClock, raw: str) -> datetime | None:
+    """A datetime-local value as a time, or None when it's empty, unreadable or outside the years the clock takes."""
     try:
-        day = date.fromisoformat(values["date"])
+        naive = datetime.fromisoformat(raw.strip())
     except ValueError:
-        return None, None
-    start_at, end_at = rules.parse_time(values["start"][:5]), rules.parse_time(values["end"][:5])
-    if not rules.sensible(day) or start_at is None:
-        return None, None
-    end = clock.from_local(day + timedelta(days=1 if values["next_day"] else 0), end_at) if end_at else None
-    return clock.from_local(day, start_at), end
+        return None
+    if not rules.sensible(naive.date()):
+        return None
+    return clock.from_local(naive.date(), naive.time())
+
+
+def entry_values(clock: TimeClock, row) -> dict[str, str]:
+    """The entry form's fields for an entry, or empty ones for a new entry."""
+    if row is None:
+        return {"start": "", "end": "", "note": ""}
+    return {"start": local_input(clock, row["clock_in"]), "end": local_input(clock, row["clock_out"]),
+            "note": row["note"] or ""}
 
 
 def day_range(request: Request, clock: TimeClock, days: int | None = None) -> tuple[date, date]:
@@ -211,9 +197,9 @@ async def entry_save(request: Request, viewer: Viewer) -> Response:
     s = services(request)
     clock = clock_for(s)
     form = await request.form()
-    values = form_values(form)
+    values = {k: str(form.get(k, "")) for k in ("start", "end", "note")}
     entry_id = request.path_params.get("eid")
-    start, end = entry_times(clock, values)
+    start, end = from_input(clock, values["start"]), from_input(clock, values["end"]) if values["end"] else None
     if entry_id is None:
         person, editable = target(request, viewer)
         if person is None or not editable:
@@ -226,7 +212,7 @@ async def entry_save(request: Request, viewer: Viewer) -> Response:
         user_id, here = row["user_id"], f"/timeclock/entries/{entry_id}"
     try:
         if start is None or (values["end"] and end is None):
-            raise EntryError("Pick a date and the times you clocked in and out.")
+            raise EntryError("Pick a date and time for both ends.")
         if entry_id is None:
             if end is None:
                 raise EntryError("Give the entry an end time.")
