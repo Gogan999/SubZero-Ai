@@ -75,7 +75,7 @@ from subzero_ai.sandbox import (
     write_lf,
 )
 
-from .helpers import MENTOR, Harness
+from .helpers import ADMIN, MENTOR, Harness
 from .test_features import FakeResponse, FakeWeb, repo_zip
 
 BASE_DIR = Path(tempfile.mkdtemp(prefix="szsandbox-test-"))
@@ -1329,6 +1329,28 @@ class SandboxSettingsTest(unittest.TestCase):
         self.assertEqual((fresh.sandbox_min_free_gb, fresh.sandbox_switch), (20, "szsandbox-internal"))
         self.assertEqual(fresh.sandbox_proxy_port, 3128)
         self.assertFalse(fresh.sandbox_guest_sudo, "no sudo in the sandbox unless an admin turns it on")
+
+    def test_switching_to_hyperv_starts_the_proxy_without_a_restart(self):
+        class FakeProxy:
+            running, started = False, 0
+
+            async def start(self):
+                self.started += 1
+                self.running = True
+                return True
+
+            async def stop(self):
+                self.running = False
+
+        proxy = self.h.services.egress = FakeProxy()
+        coach = self.h.login(ADMIN)
+        form = self.form(code_sandbox="hyperv", sandbox_base_image="C:\\SubZeroAI\\sandbox\\base.vhdx")
+        resp = coach.post("/settings/code", form, headers={"Accept": "text/html"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.settings.code_sandbox, "hyperv")
+        self.assertEqual(proxy.started, 1)
+        coach.post("/settings/code", self.form(sandbox_ttl_hours="24"), headers={"Accept": "text/html"})
+        self.assertEqual(proxy.started, 1, "saving other Code settings leaves the proxy alone")
 
     def test_valid_values_are_accepted(self):
         values, errors = saved_settings.validate("code", self.form(

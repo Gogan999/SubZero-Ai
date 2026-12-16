@@ -343,6 +343,8 @@ async def save_section(request: Request, viewer: Viewer) -> Response:
                       **settings_context(s, errors, submitted))
     changed = saved_settings.save(s.db, s.settings, values, viewer.id)
     apply_live(s)
+    if "code_sandbox" in changed and s.settings.code_sandbox == "hyperv" and s.egress is not None:
+        await s.egress.start()
     if "ai_providers" in changed:
         use_new_bridge(s)
         refresh_model_names(s)
